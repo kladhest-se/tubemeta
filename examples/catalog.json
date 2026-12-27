@@ -1,0 +1,4 @@
+[{"ID":"PLexample","Title":"Example Podcast","Year":2025,"Episodes":[
+ {"ID":"AbCdEf12345","Title":"Studio tour","Season":2025,"Index":1,"Date":"2025-03-04","Seconds":900},
+ {"ID":"AbCdEf12346","Title":"Behind the scenes","Season":2025,"Index":2,"Date":"2025-03-04"}
+]}]
