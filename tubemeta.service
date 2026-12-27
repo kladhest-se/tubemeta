@@ -5,6 +5,9 @@ After=network-online.target
 
 [Service]
 DynamicUser=yes
+SupplementaryGroups=tubemeta-tools
+ReadWritePaths=/opt/tubemeta/tools
+Environment=TUBEMETA_TOOLS_DIR=/opt/tubemeta/tools
 StateDirectory=tubemeta
 StateDirectoryMode=0700
 Environment=TUBEMETA_YTDLP=auto

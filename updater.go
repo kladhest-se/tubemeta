@@ -127,13 +127,18 @@ func installExtractor(ctx context.Context, dir, digest string, download func(io.
 	if hex.EncodeToString(hash.Sum(nil)) != digest {
 		return fmt.Errorf("yt-dlp checksum mismatch")
 	}
-	if err = os.Chmod(f.Name(), 0700); err != nil {
+	// Group access is needed only for a shared setgid tools directory.
+	mode := os.FileMode(0700)
+	if info, e := os.Stat(dir); e == nil && info.Mode()&os.ModeSetgid != 0 {
+		mode = 0750
+	}
+	if err = os.Chmod(f.Name(), mode); err != nil {
 		return err
 	}
 	probe, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(probe, f.Name(), "--ignore-config", "--version")
-	cmd.Env = toolEnv()
+	cmd.Env = toolEnv(dir)
 	cmd.WaitDelay = time.Second
 	version, err := cmd.Output()
 	if err != nil {

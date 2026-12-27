@@ -42,6 +42,19 @@ echo "Building TubeMeta from source..."
 export CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off
 "$compiler" build -buildvcs=false -trimpath -o "$work/tubemeta" .
 
+# A stable group keeps the helper accessible across DynamicUser UID changes.
+tools=/opt/tubemeta/tools
+[[ ! -L /opt/tubemeta && ! -L "$tools" ]] || fail "Refusing symlinked tools directory or parent."
+if [[ ! -d /opt/tubemeta ]]; then
+  install -d -m 0755 /opt/tubemeta
+fi
+getent group tubemeta-tools >/dev/null || groupadd --system tubemeta-tools
+install -d -o root -g tubemeta-tools -m 2770 "$tools"
+if command -v findmnt >/dev/null && findmnt -no OPTIONS -T "$tools" | grep -qw noexec; then
+  echo "WARNING: $tools is on a noexec mount. yt-dlp will be unavailable." >&2
+fi
+echo "Managed yt-dlp: $tools/yt-dlp"
+
 # Optional API key. Never put credentials on the command line.
 if [[ ! -e $settings ]]; then
   printf 'YOUTUBE_API_KEY=\n' >"$work/env"
