@@ -5,8 +5,6 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:18476:18476"
-    environment:
-      - PLAYARR_API_KEY
-      - PODARR_API_KEY
     volumes:
       - ./data:/data
+      - ${TUBEMETA_MEDIA:-./media}:/media:ro

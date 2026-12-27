@@ -1,4 +1,1 @@
-{
-  "PlayArr":{"URL":"https://playarr.example.org","KeyEnv":"PLAYARR_API_KEY"},
-  "PodArr":{"URL":"https://podarr.example.org","KeyEnv":"PODARR_API_KEY"}
-}
+{"Roots":["/media"],"YouTube":false}

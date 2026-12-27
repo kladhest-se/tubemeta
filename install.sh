@@ -15,8 +15,7 @@ cd -- "$(dirname -- "$0")"
 [[ -f go.mod && -f tubemeta.service ]] || fail "Run from a complete TubeMeta checkout."
 binary=/usr/local/bin/tubemeta
 unit=/etc/systemd/system/tubemeta.service
-envfile=/etc/tubemeta.env
-settings=/var/lib/tubemeta/settings.json
+settings=/etc/tubemeta.json
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
@@ -43,58 +42,39 @@ echo "Building TubeMeta from source..."
 export CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off
 "$compiler" build -buildvcs=false -trimpath -o "$work/tubemeta" .
 
-if [[ ! -e $settings && ! -e $envfile ]]; then
-  play=${PLAYARR_URL:-}
-  pod=${PODARR_URL:-}
-  pk=${PLAYARR_API_KEY:-}
-  dk=${PODARR_API_KEY:-}
-  interactive=no
-  if [[ -t 0 && ${1:-} != --non-interactive ]]; then interactive=yes; fi
-  configure_source() {
-    local name=$1 url=$2 key=$3
-    if [[ $interactive == yes && -z $url ]]; then
-      read -r -p "$name base URL (Enter to skip): " url
+if [[ ! -e $settings ]]; then
+  root=${TUBEMETA_MEDIA:-}
+  online=${TUBEMETA_YOUTUBE:-false}
+  if [[ -t 0 && ${1:-} != --non-interactive ]]; then
+    if [[ -z $root ]]; then
+      read -r -p "YouTube library root on this host (e.g. /mnt/media/YouTube): " root
     fi
-    if [[ -n $url ]]; then
-      [[ $url =~ ^https?://[a-zA-Z0-9._:-]+(/[a-zA-Z0-9._~/-]*)?$ ]] || fail "Use an HTTP(S) hostname, optional port and path for $name."
-      if [[ $interactive == yes && -z $key ]]; then
-        read -r -s -p "$name API key: " key
-        echo
-      fi
-      [[ $key =~ ^[a-zA-Z0-9._~+/=-]+$ ]] || fail "Missing or invalid $name API key."
-      printf "%s_API_KEY='%s'\n" "$5" "$key" >>"$work/env"
+    read -r -p "Look up missing metadata on YouTube with yt-dlp? [y/N] " answer
+    case "$answer" in y|Y|yes|YES) online=true ;; *) online=false ;; esac
+  fi
+  [[ $root == /* && -d $root ]] || fail "Set TUBEMETA_MEDIA to an existing absolute library directory."
+  root=$(realpath "$root")
+  [[ $root != / && ! $root =~ [[:cntrl:]] ]] || fail "Choose a dedicated media directory."
+  case "$online" in true|false) ;; *) fail "TUBEMETA_YOUTUBE must be true or false." ;; esac
+  if [[ $online == true ]] && ! command -v yt-dlp >/dev/null; then
+    if ! command -v zypper >/dev/null || ! zypper --non-interactive install --no-recommends yt-dlp; then
+      echo "Install yt-dlp for online metadata. Local indexing still works." >&2
     fi
-    printf -v "$4" '%s' "$url"
-  }
-  : >"$work/env"
-  configure_source PlayArr "$play" "$pk" play PLAYARR
-  configure_source PodArr "$pod" "$dk" pod PODARR
-  printf '{"PlayArr":{"URL":"%s","KeyEnv":"PLAYARR_API_KEY"},"PodArr":{"URL":"%s","KeyEnv":"PODARR_API_KEY"}}\n' "$play" "$pod" >"$work/settings"
-  if [[ -z $play && -z $pod ]]; then echo "No sources configured. The catalog will start empty."; fi
+  fi
+  root=${root//\\/\\\\}
+  root=${root//\"/\\\"}
+  printf '{"Roots":["%s"],"YouTube":%s}\n' "$root" "$online" >"$work/settings"
+  install -m 0644 "$work/settings" "$settings"
 else
-  echo "Preserving existing configuration."
+  echo "Preserving $settings."
 fi
 [[ -d /usr/local/bin ]] || install -d -m 0755 /usr/local/bin
 install -m 0755 "$work/tubemeta" "$binary.new"
 mv -fT "$binary.new" "$binary"
 install -m 0644 tubemeta.service "$unit"
-if [[ ! -e $envfile ]]; then
-  install -m 0600 /dev/null "$envfile"
-  if [[ -f $work/env ]]; then install -m 0600 "$work/env" "$envfile"; fi
-fi
 systemctl daemon-reload
 systemctl enable tubemeta.service
-# Let systemd create the private StateDirectory for its dynamic user.
 systemctl restart tubemeta.service
-if [[ ! -e $settings ]]; then
-  for attempt in {1..10}; do
-    [[ -d /var/lib/tubemeta ]] && break
-    sleep 1
-  done
-  [[ -f $work/settings ]] || echo '{}' >"$work/settings"
-  install -m 0644 "$work/settings" "$settings"
-  systemctl restart tubemeta.service
-fi
 base=http://127.0.0.1:18476
 for attempt in {1..15}; do
   if systemctl is-active --quiet tubemeta.service &&

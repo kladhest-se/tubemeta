@@ -13,7 +13,7 @@ cd tubemeta
 sudo ./install.sh
 ```
 
-The installer uses zypper for missing Go and curl dependencies, builds the checked-out source, and enables and starts tubemeta.service. On first install enter the PlayArr and PodArr base URLs and API keys. Keys are hidden as you type. Press Enter at a URL prompt to skip that app. Prefer HTTPS with a trusted certificate. Skipping both starts an empty catalog.
+TubeMeta runs independently. Enter the absolute path to the parent directory containing your series folders on the Linux host. Mount NAS shares first. Choose whether to fetch missing titles and descriptions directly from YouTube with yt-dlp. Online lookup is off by default. No app URLs or API keys are needed. The installer uses zypper to install missing dependencies.
 
 Register `http://127.0.0.1:18476/tv` in Plex when Plex runs directly on this host. The service listens only on loopback. A container with a separate network namespace cannot reach the host through this address.
 
@@ -23,11 +23,11 @@ curl http://127.0.0.1:18476/health
 sudo journalctl -u tubemeta -n 50
 ```
 
-The installer checks provider availability. Check the health response after the first refresh for source errors. To change the configuration, edit `/var/lib/tubemeta/settings.json` and the root-only `/etc/tubemeta.env` with sudoedit, then run `sudo systemctl restart tubemeta`. The environment file uses PLAYARR_API_KEY and PODARR_API_KEY. Keep keys out of Git.
+Check the series count and warnings after startup. For updates run `git pull --ff-only` and `sudo ./install.sh`. The systemd service reads `/etc/tubemeta.json` and stores its private cache in `/var/lib/tubemeta`. The older app settings and /etc/tubemeta.env are ignored and left untouched. If upgrading from that version, supply the media root at the first new prompt.
 
-To upgrade, run `git pull --ff-only` and `sudo ./install.sh`. This replaces the executable and unit, preserving existing credentials, settings and library state. Put custom systemd changes in a drop-in via `sudo systemctl edit tubemeta`.
+Use `sudoedit /etc/tubemeta.json` to change roots, then `sudo systemctl restart tubemeta`. The dynamic service user must be able to traverse and list directories and read sidecars. Use a read-only mount under /mnt or /srv. Home directories are hidden by the unit. If your media requires a dedicated group, add `SupplementaryGroups=media` under [Service] with `sudo systemctl edit tubemeta`, substituting your actual media group. Restart after editing. The installer never changes media permissions.
 
-For unattended first installs run `./install.sh --non-interactive` as root with optional PLAYARR_URL and PODARR_URL and corresponding API key variables supplied through a protected environment. Existing configuration takes precedence.
+For unattended first installs run `sudo TUBEMETA_MEDIA=/mnt/media/YouTube TUBEMETA_YOUTUBE=false ./install.sh --non-interactive`.
 
 ## Try it locally
 
@@ -41,12 +41,27 @@ go run . -data dist/demo
 
 Open http://127.0.0.1:18476/ for the read-only dashboard. The provider is at http://127.0.0.1:18476/tv and the status endpoint is /health. Stop with Ctrl+C. Use loopback when Plex and TubeMeta share the same host. For separate hosts use -listen :18476 and the server’s reachable LAN address. The endpoints expose titles and metadata over unauthenticated HTTP. Limit access to trusted machines with firewall rules. Never expose the port to the internet.
 
-## Connect the apps
+## Scan local media
 
-1. Create a private data directory. Copy examples/settings.json into it as settings.json. Replace each URL with the base URL of the corresponding app. Remove unused app entries. Use trusted HTTPS certificates for remote connections.
-2. Set PLAYARR_API_KEY and/or PODARR_API_KEY in the process environment using the apps’ API keys. Treat keys as secrets. TubeMeta only issues GET /api/v1/library and refuses redirects.
-3. Run with `go run . -data data`. Sources refresh on startup and every five minutes. Check the dashboard for connection problems. Settings are read from files. The dashboard cannot change them.
-4. Optionally add data/catalog.json using examples/catalog.json as the format. Use the actual YouTube channel ID or playlist ID, plus the 11-character video ID. Local records take priority over imported text. Optional data/info/VIDEO_ID.info.json files from yt-dlp can fill missing descriptions, durations, dates and thumbnails. TubeMeta does not scrape YouTube directly. Artwork URLs are limited to known Google and YouTube image domains.
+For manual runs copy examples/settings.json into the data directory as settings.json or use -config. Example configuration
+
+```json
+{"Roots":["/mnt/media/YouTube","/mnt/media/Video Podcasts"],"YouTube":false}
+```
+
+Each direct child directory is a series. Nested season directories are supported. Put the 11-character YouTube ID in square brackets or supply a neighboring yt-dlp .info.json with an id.
+
+```text
+/mnt/media/YouTube/
+  Pivot (2018)/
+    Season 2025/
+      Pivot - S2025E01 - Studio tour [AbCdEf12345].mkv
+      Pivot - S2025E01 - Studio tour [AbCdEf12345].info.json
+```
+
+An optional folder suffix such as ` [PLexample]` pins the series identity across renames. Otherwise the absolute folder path determines it. Use distinct folders for different playlists. Sidecars take precedence over cached YouTube metadata. Conflicting IDs, unidentified videos and loose files at the root are skipped. Symlinks are not followed. Removed files disappear from results while cached positions remain reserved.
+
+Setting YouTube to true lets TubeMeta send IDs missing local titles to yt-dlp in the background. Only metadata is requested. Successful results are cached and failures retried after six hours. Local files work without yt-dlp. Plex can still fetch remote artwork. Scans run every five minutes and after lookup batches. Optional catalog.json entries can supplement local data using examples/catalog.json as the format.
 
 ## Plex validation
 
@@ -56,22 +71,22 @@ Use one series folder per subscription. For example, with the supplied demo meta
 
 A playlist is a separate series from its channel. Matches use a provider GUID or normalized series title and episode coordinates or date. Ambiguous automatic matches are withheld. A shared episode keeps separate identities in different series. The dashboard shows assigned positions for all listed videos, including undownloaded entries.
 
-Back up cache.json. It preserves previously assigned positions and removed entries across refreshes. Initial positions use SxxExx in the app file path, then app episode fields, then publication year and the next free number in source order. Undated videos default to season 1. Later backfills append without renumbering. To correct initial positions, stop the service, back up the cache and seed corrected records in a fresh data directory before connecting the sources. Changing positions may affect Plex watch history.
+Back up cache.json. It preserves previously assigned positions and removed entries across refreshes. Initial positions use SxxExx in the filename, then publication year and the next free number in source order. Undated videos default to season 1. Later backfills append without renumbering. To correct initial positions, stop the service, back up the cache and seed corrected records in a fresh data directory before connecting the sources. Changing positions may affect Plex watch history.
 
 ## Run on the Plex Media Server host
 
-Build on the server with Go 1.23 or newer. From this repository, after configuring the data directory and API keys, run
+Build on the server with Go 1.23 or newer. From this repository, after configuring the data directory, run
 
 ```sh
 go build -o dist/tubemeta .
 ./dist/tubemeta -data ./data -listen 127.0.0.1:18476
 ```
 
-Keep TubeMeta running as a separate process alongside Plex. Register `http://127.0.0.1:18476/tv` in Plex when both processes share the same network namespace. The executable does not belong in the Plex Plug-ins directory. For automatic startup, use the host service manager with absolute paths and the same environment variables.
+Keep TubeMeta running as a separate process alongside Plex. Register `http://127.0.0.1:18476/tv` in Plex when both processes share the same network namespace. The executable does not belong in the Plex Plug-ins directory. For automatic startup, use the host service manager with absolute paths and a readable config path.
 
 ## Optional Docker deployment and checks
 
-- **Docker**. Create ./data with write access for UID and GID 10001, or set TUBE_UID and TUBE_GID to the directory owner. Export keys and run `docker compose up -d --build`. The published port defaults to loopback.
+- **Docker**. Create ./data with write access for UID and GID 10001, or set TUBE_UID and TUBE_GID to the directory owner. Set TUBEMETA_MEDIA to the host library path, use /media in data/settings.json and run `docker compose up -d --build`. The published port defaults to loopback.
 - **Checks**. Run `go vet ./...`, `go test -race ./...` and `docker compose config -q`. Test with a disposable Plex library before production use. Real Plex and container compatibility have not yet been validated.
 
 ## Embedded deployment

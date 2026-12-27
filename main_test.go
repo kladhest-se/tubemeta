@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -46,25 +45,6 @@ func TestPlex(t *testing.T) {
 	var buf bytes.Buffer
 	if e := dashboard.Execute(&buf, obj{"Tree": c.children, "Shows": c.children[""]}); e != nil || !strings.Contains(buf.String(), "S2025E02") {
 		t.Fatal(e)
-	}
-}
-func TestSync(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("TEST_KEY", "test")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("X-Api-Key") != "test" || r.URL.Path != "/api/v1/library" {
-			t.Error("wrong request")
-		}
-		w.Write([]byte(`[{"Kind":"Video","Source":"https://www.youtube.com/playlist?list=PLdemo","Title":"Example","Episodes":[{"URL":"https://www.youtube.com/watch?v=AbCdEf12345","Title":"One","File":"show - S2024E07.mkv"}]},{"Kind":"Creators","ID":"UC123","Title":"Another","Videos":[{"ID":"AbCdEf12345","Title":"One"}]},{"Kind":"Audio","Title":"Ignored"}]`))
-	}))
-	defer srv.Close()
-	os.WriteFile(filepath.Join(dir, "settings.json"), []byte(`{"PodArr":{"URL":"`+srv.URL+`","KeyEnv":"TEST_KEY"}}`), 0600)
-	for i := 0; i < 2; i++ {
-		c, e := refresh(dir)
-		if e != nil || len(c.children[""]) != 2 || c.nodes["episode_PLdemo_AbCdEf12345"]["index"] != 7 {
-			t.Fatal(e)
-		}
-		srv.Close()
 	}
 }
 func TestStable(t *testing.T) {

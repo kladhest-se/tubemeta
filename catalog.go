@@ -1,12 +1,8 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -23,8 +19,6 @@ type Episode struct {
 	ID, Title, Summary, Date, Thumb string
 	Season, Index, Seconds          int
 }
-type Source struct{ URL, KeyEnv string }
-type Settings struct{ PlayArr, PodArr Source }
 type channel struct {
 	ID, Title, DisplayTitle, Kind, Source, Overview, Description, Author, Art, Avatar string
 	Videos, Episodes                                                                  []struct {
@@ -103,37 +97,6 @@ func convert(c channel) (Show, bool) {
 		s.Episodes = append(s.Episodes, ep)
 	}
 	return s, true
-}
-func fetch(src Source) ([]Show, error) {
-	key := os.Getenv(src.KeyEnv)
-	if key == "" {
-		return nil, fmt.Errorf("missing API key environment variable")
-	}
-	req, e := http.NewRequest("GET", strings.TrimRight(src.URL, "/")+"/api/v1/library", nil)
-	if e != nil {
-		return nil, fmt.Errorf("invalid source")
-	}
-	req.Header.Set("X-Api-Key", key)
-	client := http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, e := client.Do(req)
-	if e != nil {
-		return nil, fmt.Errorf("connection failed, check URL and TLS trust")
-	}
-	defer res.Body.Close()
-	if res.StatusCode != 200 {
-		return nil, fmt.Errorf("HTTP %d", res.StatusCode)
-	}
-	var rows []channel
-	if e = json.NewDecoder(io.LimitReader(res.Body, 128<<20)).Decode(&rows); e != nil {
-		return nil, fmt.Errorf("invalid library response")
-	}
-	out := []Show{}
-	for _, c := range rows {
-		if s, ok := convert(c); ok {
-			out = append(out, s)
-		}
-	}
-	return out, nil
 }
 
 // Reserve prior positions before assigning any new episode, including backfills.

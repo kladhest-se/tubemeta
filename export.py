@@ -9,7 +9,6 @@ for app in ('playarr','podarr'):
         if name=='plex.go':
             text=text.replace('kladhest.tubemeta"', 'kladhest.tubemeta.'+app+'"').replace('"title": "TubeMeta"', '"title": "TubeMeta – '+('YouTube Creators' if app=='playarr' else 'Video Podcasts')+'"')
         if name=='catalog.go':
-            text=text[:text.index('func fetch(')]+text[text.index('// Reserve prior'):]
             text=text[:text.index('// Read only exported')].rstrip()+'\n'
             for imp in ('encoding/json','io','net/http','os'):
                 text=text.replace('\t"'+imp+'"\n','')
