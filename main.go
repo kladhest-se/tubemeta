@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -37,7 +38,7 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
-	if os.Getenv("TUBEMETA_YTDLP") == "auto" {
+	if mode := os.Getenv("TUBEMETA_YTDLP"); runtime.GOOS == "linux" && (mode == "" || mode == "auto") {
 		service.startUpdates(*dir)
 	}
 	server := http.Server{Addr: *addr, Handler: service, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}

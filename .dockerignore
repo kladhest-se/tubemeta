@@ -4,4 +4,4 @@
 !Dockerfile
 
 !yt-dlp.asc
-!update-yt-dlp.sh
+!go.sum

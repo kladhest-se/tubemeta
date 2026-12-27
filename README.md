@@ -20,13 +20,13 @@ sudo ./install.sh
 curl http://127.0.0.1:18476/health
 ```
 
-The installer builds from source, installs missing Go, curl and GnuPG dependencies using zypper, and enables and starts tubemeta.service. It does not prompt for configuration. On updates, run `git pull --ff-only` and repeat the install command. Existing keys are preserved. Older /etc/tubemeta.json, app credentials, media scans and cache.json are no longer used. Files from earlier installs are left in place.
+The installer builds from source, installs missing Go and curl dependencies using zypper, and enables and starts tubemeta.service. It does not prompt for configuration. On updates, run `git pull --ff-only` and repeat the install command. Existing keys are preserved. Older /etc/tubemeta.json, app credentials, media scans and cache.json are no longer used. Files from earlier installs are left in place.
 
 Check the service and logs with `sudo systemctl status tubemeta` and `sudo journalctl -u tubemeta -f`. On other systemd distributions install the build and runtime dependencies below before running the installer.
 
 ## Manual Linux installation without systemd
 
-Use a regular unprivileged user on glibc Linux. Install Git, Go 1.23+, Bash, curl, GnuPG, awk, GNU coreutils and CA certificates. Clone the repository as above. From the checkout run
+Use a regular unprivileged user on glibc Linux. Install Git, Go 1.23+, curl and CA certificates. Clone the repository as above. From the checkout run
 
 ```sh
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/tubemeta"
@@ -58,11 +58,11 @@ To upgrade TubeMeta, run `git pull --ff-only` and `docker compose up -d --build`
 
 ## Managed yt-dlp
 
-The Linux service and Docker image enable `TUBEMETA_YTDLP=auto`. TubeMeta checks [stable releases](https://github.com/yt-dlp/yt-dlp/releases) in the background on startup and every 24 hours after success, retrying failures after an hour. No cron or separate timer is required. The executable lives under the private data directory at `tools/yt-dlp`. Only the updater and [public signing key](https://github.com/yt-dlp/yt-dlp/blob/master/public.key) are compiled into TubeMeta. Review and replace yt-dlp.asc if upstream rotates signing keys.
+The Linux service and Docker image enable `TUBEMETA_YTDLP=auto`. TubeMeta checks [stable releases](https://github.com/yt-dlp/yt-dlp/releases) in the background on startup and every four hours after success, retrying failures after an hour. On first start TubeMeta downloads yt-dlp automatically. The updater runs entirely in Go, with no external script, GnuPG, cron or separate timer. Plex requests can use the fallback providers during the initial download. The executable lives under the private data directory at `tools/yt-dlp`. Only the updater and [public signing key](https://github.com/yt-dlp/yt-dlp/blob/master/public.key) are compiled into TubeMeta. Review and replace yt-dlp.asc if upstream rotates signing keys.
 
 The updater checks the signed SHA-256 manifest, skips unchanged downloads, and checks the new executable with --version before an atomic replacement. It runs under the service account. A failed check leaves the previous binary in place. The data volume must allow execution. Supported builds are Linux x86_64 and aarch64. The Docker image uses glibc.
 
-For uncached video IDs, TubeMeta tries metadata-only extraction for up to five seconds before falling back to the existing providers. Channel and playlist searches still use the API. No JavaScript runtime is bundled, so some videos may require fallback. The health mode lists yt-dlp once the executable is present. To disable extraction and updates, set `TUBEMETA_YTDLP=off` in /etc/tubemeta-youtube.env and restart the service, or override the container environment. Manual Go builds default to off.
+For uncached video IDs, TubeMeta tries metadata-only extraction for up to five seconds before falling back to the existing providers. Channel and playlist searches still use the API. No JavaScript runtime is bundled, so some videos may require fallback. The health mode lists yt-dlp once the executable is present. To disable extraction and updates, set `TUBEMETA_YTDLP=off` in /etc/tubemeta-youtube.env and restart the service, or override the container environment. Manual Linux builds also default to automatic updates.
 
 ```sh
 sudo journalctl -u tubemeta -n 50

@@ -1,9 +1,9 @@
 FROM golang:1.25-alpine AS build
 WORKDIR /src
-COPY go.mod *.go yt-dlp.asc update-yt-dlp.sh ./
+COPY go.mod *.go yt-dlp.asc go.sum ./
 RUN CGO_ENABLED=0 go build -trimpath -o /tubemeta .
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl gpg \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -m 0700 -o 10001 -g 10001 /data
 COPY --from=build /tubemeta /usr/local/bin/

@@ -9,12 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 )
-
-//go:embed update-yt-dlp.sh
-var updateScript string
 
 //go:embed yt-dlp.asc
 var signingKey string
@@ -31,7 +27,7 @@ func (s *service) startUpdates(dir string) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			err := updateExtractor(ctx, path)
 			cancel()
-			delay := 24 * time.Hour
+			delay := 4 * time.Hour
 			if err != nil {
 				log.Printf("yt-dlp update failed: %v; retrying in an hour", err)
 				delay = time.Hour
@@ -44,18 +40,6 @@ func (s *service) startUpdates(dir string) {
 // Never pass TubeMeta's API credentials or the user's configuration to subprocesses.
 func toolEnv() []string {
 	return []string{"PATH=/usr/local/bin:/usr/bin:/bin", "HOME=/nonexistent", "LANG=C.UTF-8"}
-}
-func updateExtractor(ctx context.Context, path string) error {
-	if err := os.MkdirAll(path, 0700); err != nil {
-		return err
-	}
-	cmd := exec.CommandContext(ctx, "/bin/bash", "-c", updateScript)
-	cmd.Dir = path
-	cmd.Env = append(toolEnv(), "YTDLP_LIBC="+os.Getenv("YTDLP_LIBC"))
-	cmd.Stdin = strings.NewReader(signingKey)
-	cmd.Stdout = os.Stderr
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
 }
 
 func (s *service) hasExtractor() bool {
