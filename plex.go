@@ -107,9 +107,9 @@ func build(shows map[string]Show) *catalog {
 }
 
 type match struct {
-	Type, Manual, IncludeChildren, Year              int
-	Index, ParentIndex                               *int
-	Title, ParentTitle, GrandparentTitle, Guid, Date string
+	Type, Manual, IncludeChildren, Year                        int
+	Index, ParentIndex                                         *int
+	Title, ParentTitle, GrandparentTitle, Guid, Date, Filename string
 }
 
 var punctuation = regexp.MustCompile(`[^\pL\pN]+`)
@@ -219,6 +219,11 @@ func (c *catalog) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	c.respond(w, rows, field, include)
+}
+func (c *catalog) respond(w http.ResponseWriter, rows []obj, field string, include bool) {
+	w.Header().Set("Content-Type", "application/json")
+	enc := json.NewEncoder(w)
 	result := []obj{}
 	for _, n := range rows {
 		if include && field == "Metadata" {

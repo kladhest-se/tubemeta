@@ -17,10 +17,11 @@ func TestPlex(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(dir, "catalog.json"), b, 0600)
-	c, err := refresh(dir)
+	svc, err := openService(dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
+	c := svc.current.Load()
 	for _, x := range []struct{ path, body, want string }{
 		{"/tv", "", agent},
 		{"/tv/library/metadata/matches", `{"type":2,"title":"example podcast","includeChildren":1}`, "season_PLexample_2025"},

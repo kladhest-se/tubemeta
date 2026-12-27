@@ -7,4 +7,5 @@ services:
       - "127.0.0.1:18476:18476"
     volumes:
       - ./data:/data
-      - ${TUBEMETA_MEDIA:-./media}:/media:ro
+    environment:
+      - YOUTUBE_API_KEY
