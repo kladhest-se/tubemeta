@@ -21,12 +21,13 @@ type stored struct {
 	Updated map[string]time.Time
 }
 type service struct {
-	youtube youtubeClient
-	file    string
-	state   stored
-	current atomic.Pointer[catalog]
-	mu      sync.Mutex
-	misses  map[string]time.Time
+	extractor string
+	youtube   youtubeClient
+	file      string
+	state     stored
+	current   atomic.Pointer[catalog]
+	mu        sync.Mutex
+	misses    map[string]time.Time
 }
 
 func openService(dir, key string) (*service, error) {
@@ -175,6 +176,9 @@ func (s *service) resolve(ctx context.Context, q match) []obj {
 	if s.youtube.key != "" {
 		mode = "api/"
 	}
+	if s.hasExtractor() && id != "" {
+		mode = "yt-dlp/" + mode
+	}
 	stamp := mode + source + "/" + id
 	if ctx.Err() != nil {
 		return prior()
@@ -201,7 +205,10 @@ func (s *service) resolve(ctx context.Context, q match) []obj {
 	s.misses[miss] = time.Now().Add(5 * time.Minute)
 	var show Show
 	if id != "" {
-		v, ok := s.youtube.videos(ctx, []string{id})[id]
+		v, ok := s.extractVideo(ctx, id)
+		if !ok {
+			v, ok = s.youtube.videos(ctx, []string{id})[id]
+		}
 		var ep Episode
 		if ok {
 			ep = v.episode()
@@ -288,6 +295,9 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	mode := "oEmbed + RSS"
 	if s.youtube.key != "" {
 		mode = "YouTube Data API + oEmbed + RSS"
+	}
+	if s.hasExtractor() {
+		mode = "yt-dlp + " + mode
 	}
 	switch r.URL.Path {
 	case "/":

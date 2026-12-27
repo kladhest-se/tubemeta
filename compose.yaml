@@ -3,9 +3,17 @@ services:
     build: .
     user: "${TUBE_UID:-10001}:${TUBE_GID:-10001}"
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     ports:
       - "127.0.0.1:18476:18476"
     volumes:
-      - ./data:/data
+      - "${TUBE_DATA:-tubemeta-data}:/data"
     environment:
-      - YOUTUBE_API_KEY
+      TUBEMETA_YTDLP: "${TUBEMETA_YTDLP:-auto}"
+      YOUTUBE_API_KEY: "${YOUTUBE_API_KEY:-}"
+
+volumes:
+  tubemeta-data:

@@ -37,6 +37,9 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
+	if os.Getenv("TUBEMETA_YTDLP") == "auto" {
+		service.startUpdates(*dir)
+	}
 	server := http.Server{Addr: *addr, Handler: service, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("TubeMeta listening on %s", *addr)
 	log.Fatal(server.ListenAndServe())

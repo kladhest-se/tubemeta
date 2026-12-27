@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install or upgrade from a trusted checkout. No downloaded binaries.
+# Install or upgrade from a trusted checkout. Verify yt-dlp separately.
 set -euo pipefail
 set +x
 umask 077
@@ -32,9 +32,10 @@ find_go() {
 }
 packages=()
 find_go || packages+=(go1.25)
+command -v gpg >/dev/null || packages+=(gpg2)
 command -v curl >/dev/null || packages+=(curl)
 if (( ${#packages[@]} )); then
-  command -v zypper >/dev/null || fail "Install Go 1.23+ and curl first."
+  command -v zypper >/dev/null || fail "Install Go 1.23+ curl and GnuPG first."
   zypper --non-interactive install --no-recommends "${packages[@]}"
   find_go || fail "Go 1.23+ is required."
 fi
