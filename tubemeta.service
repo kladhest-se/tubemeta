@@ -1,0 +1,21 @@
+[Unit]
+Description=TubeMeta Plex metadata provider
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=tubemeta
+StateDirectoryMode=0700
+EnvironmentFile=/etc/tubemeta.env
+ExecStart=/usr/local/bin/tubemeta -data /var/lib/tubemeta -listen 127.0.0.1:18476
+Restart=on-failure
+RestartSec=10
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

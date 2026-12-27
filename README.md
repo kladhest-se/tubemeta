@@ -2,6 +2,33 @@
 
 Experimental read-only Plex TV metadata provider for YouTube channels and playlists. Inspired by VocalisMeta’s durable identities, local overrides and offline-first design. This is a new Go implementation using the [Plex HTTP provider interface](https://developer.plex.tv/pms/#section/API-Info/Metadata-Providers) and the [official TV example](https://github.com/plexinc/tmdb-example-provider). No legacy bundle or Plex credentials are needed.
 
+## Install on openSUSE Leap 16
+
+On the Linux host running Plex, install Git if needed and run the installer from a trusted checkout.
+
+```sh
+sudo zypper install git
+git clone https://github.com/kladhest-se/tubemeta.git
+cd tubemeta
+sudo ./install.sh
+```
+
+The installer uses zypper for missing Go and curl dependencies, builds the checked-out source, and enables and starts tubemeta.service. On first install enter the PlayArr and PodArr base URLs and API keys. Keys are hidden as you type. Press Enter at a URL prompt to skip that app. Prefer HTTPS with a trusted certificate. Skipping both starts an empty catalog.
+
+Register `http://127.0.0.1:18476/tv` in Plex when Plex runs directly on this host. The service listens only on loopback. A container with a separate network namespace cannot reach the host through this address.
+
+```sh
+sudo systemctl status tubemeta
+curl http://127.0.0.1:18476/health
+sudo journalctl -u tubemeta -n 50
+```
+
+The installer checks provider availability. Check the health response after the first refresh for source errors. To change the configuration, edit `/var/lib/tubemeta/settings.json` and the root-only `/etc/tubemeta.env` with sudoedit, then run `sudo systemctl restart tubemeta`. The environment file uses PLAYARR_API_KEY and PODARR_API_KEY. Keep keys out of Git.
+
+To upgrade, run `git pull --ff-only` and `sudo ./install.sh`. This replaces the executable and unit, preserving existing credentials, settings and library state. Put custom systemd changes in a drop-in via `sudo systemctl edit tubemeta`.
+
+For unattended first installs run `./install.sh --non-interactive` as root with optional PLAYARR_URL and PODARR_URL and corresponding API key variables supplied through a protected environment. Existing configuration takes precedence.
+
 ## Try it locally
 
 With Go 1.23 or newer, run the following from the repository directory. Use a fresh demo directory to keep the example separate from real data.
